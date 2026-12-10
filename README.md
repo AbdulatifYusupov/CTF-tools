@@ -19,6 +19,10 @@ Built with **C++20**, Qt 6, OpenCV, libsndfile, OpenSSL 3.5.
 - CLI with profiles (so you don’t have to remember parameters)
 - Async worker for future GUI
 
+<p align="center">
+  <img src="Screenshot_2026-12-10_08-37-20.png" />
+</p>
+
 ## Build (Debian / Kali / Ubuntu)
 
 ```bash

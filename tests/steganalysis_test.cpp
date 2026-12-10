@@ -244,6 +244,36 @@ int main() {
         CHECK(worstLight < 0.2);
     }
 
+    // 8. The heuristic noise: clean grainy covers (sigma 6, 427x718) must stay within 3 noise units
+    //    (measured sd was within the model), and a smooth cover must be reported as much quieter.
+    {
+        auto grainy = [](uint32_t seed) {
+            Rng r(seed);
+            std::vector<uint8_t> img(static_cast<size_t>(427) * 718);
+            for (int y = 0; y < 718; ++y)
+                for (int x = 0; x < 427; ++x) {
+                    const double v = 128 + 40 * std::sin(0.02 * x + 0.013 * y) + 6.0 * r.normal();
+                    img[static_cast<size_t>(y) * 427 + x] = static_cast<uint8_t>(std::lround(std::clamp(v, 0.0, 255.0)));
+                }
+            return img;
+        };
+        for (uint32_t s = 0; s < 8; ++s) {
+            const auto img = grainy(800 + s);
+            const Plane8 pl{img, 427, 718, 1, 0};
+            const auto a = rsAnalysis(pl);
+            const auto b = samplePairs(pl);
+            CHECK(a.noise > 0 && b.noise > 0);
+            CHECK(std::fabs(a.p) < 3 * a.noise);
+            CHECK(std::fabs(b.p) < 3 * b.noise);
+        }
+        const auto smooth = makeCover(kW, kH, 1.5, 3);
+        const Plane8 ps{smooth, kW, kH, 1, 0};
+        const auto grainyImg = grainy(1);
+        const Plane8 pg{grainyImg, 427, 718, 1, 0};
+        CHECK(samplePairs(ps).noise < 0.03);
+        CHECK(samplePairs(pg).noise > 2 * samplePairs(ps).noise);
+    }
+
     std::puts("steganalysis_test: OK");
     return 0;
 }

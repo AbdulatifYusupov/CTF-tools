@@ -78,7 +78,7 @@ Algorithms (--algo)
   adaptive-lsb   images       --bits 1|2 (default 1)  --threshold N (default 32)
   audio-lsb      WAV/FLAC     --bits 1|2 (default 1)  --threshold N (default 64)
   block-dct      images       --pairs 1..3 (default 2)  --parity N (default 32)
-                              --strength 8..100 (embed only, default 12)
+                              --strength 4..100 (embed only, default 8)
 
 Rules
   * Algorithm options (except --strength) must be IDENTICAL at embed and extract.
@@ -305,7 +305,7 @@ void printChi(const char* label, const analysis::ChiSquareResult& r) {
 // '*' marks an estimate that came from the double-root fallback (p close to 1).
 void printLsb(const char* name, const char* label, const std::vector<analysis::LsbDetection>& d, bool rs) {
     static const char* const kNames[] = {"B", "G", "R"};
-    double sum = 0;
+    double sum = 0, noiseSq = 0;
     int n      = 0;
     std::string per;
     for (size_t i = 0; i < d.size(); ++i) {
@@ -315,6 +315,7 @@ void printLsb(const char* name, const char* label, const std::vector<analysis::L
             std::snprintf(buf, sizeof buf, "%s%s%s%.3f%s%s", per.empty() ? "" : " ", d.size() == 3 ? kNames[i] : "",
                           d.size() == 3 ? " " : "", e.p, e.approx ? "*" : "", e.lowReliability ? "!" : "");
             sum += e.p;
+            noiseSq += e.noise * e.noise;
             ++n;
         } else {
             std::snprintf(buf, sizeof buf, "%s%s%sn/a", per.empty() ? "" : " ", d.size() == 3 ? kNames[i] : "",
@@ -323,7 +324,7 @@ void printLsb(const char* name, const char* label, const std::vector<analysis::L
         per += buf;
     }
     if (n == 0) std::printf("%-3s %-6s: n/a  [%s]\n", name, label, per.c_str());
-    else std::printf("%-3s %-6s: p=%.3f  [%s]\n", name, label, sum / n, per.c_str());
+    else std::printf("%-3s %-6s: p=%.3f \xC2\xB1%.3f  [%s]\n", name, label, sum / n, std::sqrt(noiseSq) / n, per.c_str());
 }
 
 // ---- commands --------------------------------------------------------------------------------------
@@ -481,7 +482,7 @@ int cmdAnalyze(const cli::Args& a) {
     printLsb("RS", "stego", detStego, true);
     printLsb("SPA", "cover", detCover, false);
     printLsb("SPA", "stego", detStego, false);
-    std::printf("(RS/SPA: estimated fraction of ALL samples carrying a bit, 0 = clean, noise roughly +-0.03;\n"
+    std::printf("(RS/SPA: estimated fraction of ALL samples carrying a bit, 0 = clean; the +- is a heuristic 1-sigma noise for a CLEAN image like this one (grainy photos are much noisier);\n"
                 " only LSB-1 replacement is modelled; '*' = no real root, double-root fallback near p=1;\n '!' = many clipped (0/255) samples, value probably biased upward)\n");
 
     auto save = [](const std::string& path, const cv::Mat& m) {

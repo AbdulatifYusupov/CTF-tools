@@ -72,6 +72,16 @@ Root smallRoot(double a, double b, double c, double& x) {
 // the cover violates the model (flat, synthetic, saturated, ...) and is reported as invalid.
 constexpr double kFallbackMinP = 0.7;
 
+// Heuristic noise of the estimators. Both divide by the share Z of neighbouring equal samples, so
+// they get noisy on grainy images. Fitted to the spread of RS/SPA on CLEAN synthetic covers (white
+// noise sigma 2..15, 213x359 .. 854x1436 pixels): sd ~ 0.0023 / Z * sqrt(306000 / pairs), RS about
+// 1.4x SPA. In all 15 measured cells the model was at most 10% below the measured sd and up to ~3x
+// above it (conservative on large images). Real photos add systematic errors it does not cover.
+double noiseModel(double equalShare, double pairs, double rsFactor) {
+    if (equalShare <= 0 || pairs <= 0) return 9.99;
+    return std::min(9.99, 0.0023 / equalShare * std::sqrt(306000.0 / pairs) * rsFactor);
+}
+
 // Share of units dropped because of clipping above which the estimate is flagged. Thresholds are
 // from the synthetic clipping sweep: pairs drop about 2x and groups about 4x the clipped sample
 // share, and a bias above the estimator's own noise (~0.05) appeared around 3% clipped samples.
@@ -82,6 +92,7 @@ constexpr double kGroupSkipLimit = 0.10;
 
 struct RsCounts {
     double rM = 0, sM = 0, rMinus = 0, sMinus = 0;  // groups
+    double equalPairs = 0;                           // equal neighbours inside the used groups
 };
 
 inline int f1(int v) { return v ^ 1; }
@@ -115,6 +126,7 @@ RsCounts rsCounts(const Plane<T>& p, bool flipAll, size_t& groups, size_t& skipp
                 ++skipped;
                 continue;
             }
+            for (int i = 0; i < 3; ++i) c.equalPairs += g[i] == g[i + 1] ? 1.0 : 0.0;
             const int f0 = disc(g);
             int gm[4] = {g[0], f1(g[1]), f1(g[2]), g[3]};
             int gn[4] = {g[0], fMinus1<kMax>(g[1]), fMinus1<kMax>(g[2]), g[3]};
@@ -137,6 +149,7 @@ LsbEstimate rsImpl(const Plane<T>& p) {
     r.units   = n0;
     r.skipped = sk0;
     r.lowReliability = static_cast<double>(sk0) > kGroupSkipLimit * static_cast<double>(n0 + sk0);
+    r.noise = noiseModel(a.equalPairs / (3.0 * static_cast<double>(std::max<size_t>(n0, 1))), 3.0 * static_cast<double>(n0), 1.4);
     if (n0 < 100) return r;
     const double n   = static_cast<double>(n0);
     const double d0  = (a.rM - a.sM) / n, dm0 = (a.rMinus - a.sMinus) / n;
@@ -159,7 +172,7 @@ LsbEstimate rsImpl(const Plane<T>& p) {
 template <class T>
 LsbEstimate spaImpl(const Plane<T>& p) {
     validate(p);
-    double P = 0, X = 0, Y = 0, K = 0;
+    double P = 0, X = 0, Y = 0, K = 0, Zc = 0;
     size_t skipped = 0;
     for (size_t y = 0; y < p.height; ++y) {
         const T* row = rowPtr(p, y);
@@ -173,6 +186,7 @@ LsbEstimate spaImpl(const Plane<T>& p) {
             ++P;
             if ((u >> 1) == (v >> 1)) ++K;  // same 2-block: invariant under LSB replacement
             const bool vEven = (v & 1) == 0;
+            if (u == v) ++Zc;
             if (u != v) {
                 if ((vEven && u < v) || (!vEven && u > v)) ++X;
                 else ++Y;
@@ -183,6 +197,7 @@ LsbEstimate spaImpl(const Plane<T>& p) {
     r.units   = static_cast<size_t>(P);
     r.skipped = skipped;
     r.lowReliability = static_cast<double>(skipped) > kPairSkipLimit * (P + static_cast<double>(skipped));
+    r.noise = noiseModel(P > 0 ? Zc / P : 0.0, P, 1.0);
     if (P < 100) return r;
     // (K/2) p^2 + (2X - P) p + (Y - X) = 0, smaller root
     double x = 0;

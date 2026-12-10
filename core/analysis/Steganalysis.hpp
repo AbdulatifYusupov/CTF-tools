@@ -36,6 +36,7 @@ struct LsbEstimate {
     bool approx   = false;  // valid, but the quadratic had no real root and the double-root fallback was
                             // used. Happens by noise when p is close to 1 (the two roots merge there).
     size_t units  = 0;      // groups (RS) or pairs (SPA) that were used
+    double noise  = 0;      // heuristic 1-sigma of p on a CLEAN image of this size and smoothness (see .cpp)
     bool lowReliability = false;  // many samples were clipped (see skipped): the value can be biased upward
     size_t skipped = 0;     // groups/pairs left out because they touch the first/last 2-value block (clipping)
 };
