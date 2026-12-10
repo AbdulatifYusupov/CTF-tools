@@ -85,6 +85,9 @@ cmake --build build
 ```bash
 ./build/xorbrute
 ```
+<p align="center">
+  <img src="xor_brute_tool.png" width="360" />
+</p>
 
 ### CLI Application (`xorbrute_cli`)
 ```bash
