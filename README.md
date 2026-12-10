@@ -1,13 +1,13 @@
 # CTF-tools
 
-Cryptanalysis and steganography utilities. Each tool lives in its own branch.
+Cryptanalysis and steganography utilities. Each tool lives in its own directory on `main`.
 
 ### Available Tools
 
-* **[XOR-brute-decoder](https://github.com/AbdulatifYusupov/CTF-tools/tree/XOR-brute-decoder)** (`C++17`, `Qt 6`)  
+* **[xor-brute-decoder](xor-brute-decoder)** (`C++17`, `Qt 6`)  
   XOR brute-force and cryptanalysis: single/multi-byte XOR, smart mode, known-plaintext attacks, `ADD`/`SUB`, `ROL`/`ROR`.
 
-* **[stego_kripto_tool](https://github.com/AbdulatifYusupov/CTF-tools/tree/stego_kripto_tool)** (`C++20`)  
+* **[stego-kripto-tool](stego-kripto-tool)** (`C++20`)  
   Steganography + post-quantum cryptography: `ML-KEM-768` + `ChaCha20-Poly1305`, Adaptive LSB, Block DCT, Audio LSB.
 
 ### Usage
@@ -16,8 +16,10 @@ Cryptanalysis and steganography utilities. Each tool lives in its own branch.
 git clone https://github.com/AbdulatifYusupov/CTF-tools.git
 cd CTF-tools
 
-# Switch to the tool you need
-git checkout XOR-brute-decoder
+# Build the tool you need from its directory
+cd xor-brute-decoder
 # or
-git checkout stego_kripto_tool
+cd stego-kripto-tool
 ```
+
+Build and run instructions are in each tool's README.
